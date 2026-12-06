@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 
-let bankBalance = 100000000;
-const processedTokens = new Set<string>();
+import { bank } from '../../lib/bankStore';
+
+const processedTokens = bank.processedTokens;
 
 export async function POST(request: Request) {
   try {
@@ -21,11 +22,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: 'Transaction already processed' }, { status: 400 });
     }
 
-    if (paymentAmount > bankBalance) {
+    if (paymentAmount > bank.balance) {
       return NextResponse.json({ message: 'Insufficient bank balance' }, { status: 400 });
     }
 
-    bankBalance -= paymentAmount;
+    bank.balance -= paymentAmount;
     processedTokens.add(token);
 
     console.log('Webhook URL:', process.env.WEBHOOK_URL);
@@ -39,7 +40,8 @@ export async function POST(request: Request) {
       const webhookData = {
         token,
         userId,
-        amount: (paymentAmount * 100).toString()
+        // Rounded to whole paise so 10.10 becomes "1010", matching what the wallet stored.
+        amount: Math.round(paymentAmount * 100).toString()
       };
 
       console.log('Sending webhook data:', webhookData);
@@ -61,7 +63,7 @@ export async function POST(request: Request) {
       }
 
       if (!webhookResponse.ok) {
-        bankBalance += paymentAmount;
+        bank.balance += paymentAmount;
         processedTokens.delete(token);
         
         return NextResponse.json({
@@ -74,11 +76,11 @@ export async function POST(request: Request) {
         message: 'Payment successful',
         transactionId: token,
         amount: paymentAmount,
-        remainingBalance: bankBalance
+        remainingBalance: bank.balance
       });
 
     } catch (fetchError) {
-      bankBalance += paymentAmount;
+      bank.balance += paymentAmount;
       processedTokens.delete(token);
       
       return NextResponse.json({

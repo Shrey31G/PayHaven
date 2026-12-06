@@ -1,17 +1,35 @@
 import bcrypt from 'bcrypt';
 import CredentialsProvider from 'next-auth/providers/credentials';
+import type { NextAuthOptions } from 'next-auth';
 import db from "@repo/db/client";
+import { resetDemoData } from "@repo/db/demo";
 
-export const authOptions = {
+// In production NextAuth refuses to run without a secret, which is what we want.
+// The fallback exists only so local development works without extra setup.
+export const authSecret =
+    process.env.JWT_SECRET ?? (process.env.NODE_ENV === "production" ? undefined : "payhaven-local-dev-secret");
+
+export const authOptions: NextAuthOptions = {
     providers: [
         CredentialsProvider({
             name: 'Credentials',
             credentials: {
-                phone: { label: "Phone number", type: "text", placeholder: "123456789", required: true },
-                password: { label: "Password", type: "password", required: true }
-                // Removed 'name' field since we're not creating users here anymore
+                phone: { label: "Phone number", type: "text", placeholder: "123456789" },
+                password: { label: "Password", type: "password" },
+                demo: { label: "Demo", type: "hidden" }
             },
-            async authorize(credentials: any) {
+            async authorize(credentials) {
+                // "Try the demo": rebuild the demo account's data, then sign in as it.
+                if (credentials?.demo === "true") {
+                    const demo = await resetDemoData(db);
+                    return {
+                        id: demo.id.toString(),
+                        name: demo.name,
+                        email: demo.email,
+                        number: demo.number
+                    };
+                }
+
                 if (!credentials?.phone || !credentials?.password) {
                     return null;
                 }
@@ -42,16 +60,16 @@ export const authOptions = {
         })
     ],
     pages: {
-        signIn: '/auth/signin', // Point to your custom sign-in page
+        signIn: '/auth/signin',
     },
-    secret: process.env.JWT_SECRET || "secret",
+    secret: authSecret,
     callbacks: {
-        async session({ token, session }: any) {
+        async session({ token, session }) {
             session.user.id = token.sub;
             session.user.number = token.number;
             return session;
         },
-        async jwt({ token, user }: any) {
+        async jwt({ token, user }) {
             if (user) {
                 token.number = user.number;
             }

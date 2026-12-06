@@ -1,71 +1,23 @@
 import { PrismaClient } from "@prisma/client";
-import bcrypt from "bcrypt";
+import { resetDemoData, DEMO_CONTACTS } from "../demo";
 
 const prisma = new PrismaClient();
 
+// Seeds the demo account, its 4 contacts and 13 past transactions.
+// Safe to run again: it resets the demo data instead of duplicating it.
 async function main() {
-    const ritik = await prisma.user.upsert({
-        where: {
-            number: '88',
-        }, 
-        update: {},
-        create: {
-            number: '88',
-            password: await bcrypt.hash('ritik',10),
-            name: 'ritik',
-            Balance: {
-                create: {
-                    amount: 30000,
-                    locked: 0
-                }
-            },
-            OnRampTranscation: {
-                create: {
-                    startTime: new Date(),
-                    status: "Success",
-                    amount: 20000,
-                    token: "8",
-                    provider: "HDFC Bank",
-                }
-            }
-        }
-    })
-
-    const kalu = await prisma.user.upsert({
-        where: {
-            number: "66",
-        }, update: {},
-
-        create: {
-            number: "66",
-            password: await bcrypt.hash('kalu', 10),
-            name: 'kalu',
-            Balance: {
-                create: {
-                    amount: 2000,
-                    locked: 0
-                }
-            },
-            OnRampTranscation: {
-                create: {
-                    startTime: new Date(),
-                    status: "Failure",
-                    amount: 1000,
-                    token: "6",
-                    provider: "HDFC Bank"
-                }
-            }
-        }
-    })
-    console.log({ ritik, kalu })
+    const demo = await resetDemoData(prisma);
+    const balance = await prisma.balance.findUnique({ where: { userId: demo.id } });
+    console.log(`Demo user ${demo.name} (${demo.number}), balance ₹${((balance?.amount ?? 0) / 100).toLocaleString("en-IN")}`);
+    console.log(`Contacts: ${DEMO_CONTACTS.map(c => `${c.name} ${c.phone}`).join(", ")}`);
 }
 
 main()
     .then(async () => {
-        await prisma.$disconnect()
+        await prisma.$disconnect();
     })
     .catch(async (e) => {
-        console.error(e)
-        await prisma.$disconnect()
-        process.exit(1)
-    })
+        console.error(e);
+        await prisma.$disconnect();
+        process.exit(1);
+    });

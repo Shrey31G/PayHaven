@@ -4,6 +4,9 @@ import { useState } from "react"
 import { signIn } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import { Alert } from "../../../components/States"
+import { DemoButton } from "../../../components/DemoButton"
+import { PasswordInput } from "../../../components/PasswordInput"
 
 export default function SignIn() {
     const [phone, setPhone] = useState("")
@@ -14,92 +17,77 @@ export default function SignIn() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        setLoading(true)
         setError("")
-
+        if (!phone.trim() || !password) {
+            setError("Enter your phone number and password.")
+            return
+        }
+        setLoading(true)
         try {
-            const result = await signIn('credentials', {
-                phone,
+            const result = await signIn("credentials", {
+                phone: phone.replace(/\D/g, ""),
                 password,
                 redirect: false,
             })
-
-            if (result?.ok) {
-                router.push('/dashboard')
-            } else {
-                setError('Invalid phone number or password')
+            if (result?.ok && !result.error) {
+                router.push("/dashboard")
+                router.refresh()
+                return
             }
-        } catch (err) {
-            setError('An unexpected error occurred')
-        } finally {
-            setLoading(false)
+            setError("That phone number and password don't match an account.")
+        } catch {
+            setError("We couldn't reach the server. Check your connection and try again.")
         }
+        setLoading(false)
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-            <div className="max-w-md w-full space-y-8">
-                <div>
-                    <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-                        Sign in to your account
-                    </h2>
-                    <p className="mt-2 text-center text-sm text-gray-600">
-                        Or{' '}
-                        <Link href="/auth/signup" className="font-medium text-indigo-600 hover:text-indigo-500">
-                            create a new account
-                        </Link>
-                    </p>
-                </div>
-                <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-                    {error && (
-                        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
-                            {error}
-                        </div>
-                    )}
-                    <div className="space-y-4">
-                        <div>
-                            <label htmlFor="phone" className="block text-sm font-medium text-gray-700">
-                                Phone Number
-                            </label>
-                            <input
-                                id="phone"
-                                name="phone"
-                                type="tel"
-                                required
-                                className="mt-1 appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                                placeholder="Enter your phone number"
-                                value={phone}
-                                onChange={(e) => setPhone(e.target.value)}
-                            />
-                        </div>
-                        <div>
-                            <label htmlFor="password" className="block text-sm font-medium text-gray-700">
-                                Password
-                            </label>
-                            <input
-                                id="password"
-                                name="password"
-                                type="password"
-                                required
-                                className="mt-1 appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                                placeholder="Enter your password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                            />
-                        </div>
-                    </div>
+        <div>
+            <h1 className="display text-[32px] leading-tight text-ink">Sign in to PayHaven</h1>
+            <p className="mt-2 text-[15px] text-muted">Use the phone number you signed up with.</p>
 
-                    <div>
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            {loading ? 'Signing in...' : 'Sign in'}
-                        </button>
-                    </div>
-                </form>
+            <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
+                {error && <Alert>{error}</Alert>}
+
+                <div>
+                    <label htmlFor="phone" className="field-label">Phone number</label>
+                    <input
+                        id="phone"
+                        name="phone"
+                        type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel-national"
+                        required
+                        value={phone}
+                        onChange={e => setPhone(e.target.value)}
+                        aria-invalid={error ? true : undefined}
+                        className="input num"
+                    />
+                </div>
+
+                <div>
+                    <label htmlFor="password" className="field-label">Password</label>
+                    <PasswordInput id="password" value={password} onChange={setPassword} autoComplete="current-password" invalid={!!error} />
+                </div>
+
+                <button type="submit" disabled={loading} className="btn btn-primary w-full">
+                    {loading ? "Signing in…" : "Sign in"}
+                </button>
+            </form>
+
+            <div className="my-6 flex items-center gap-3 text-[13px] text-muted">
+                <span className="h-px flex-1 bg-line" />
+                or look around first
+                <span className="h-px flex-1 bg-line" />
             </div>
+
+            <div className="flex flex-wrap">
+                <DemoButton className="btn btn-secondary w-full" label="Try the demo" />
+            </div>
+
+            <p className="mt-8 text-[15px] text-text">
+                New to PayHaven? <Link href="/auth/signup" className="link">Create an account</Link>
+            </p>
         </div>
     )
 }

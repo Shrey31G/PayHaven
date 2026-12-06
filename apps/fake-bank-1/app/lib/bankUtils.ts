@@ -16,16 +16,11 @@ export function validatePayment(payment: PaymentDetails): { valid: boolean; erro
   return { valid: true };
 }
 
-/**
- * Creates a unique transaction ID
- */
+
 export function generateTransactionId(): string {
   return `txn_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
 }
 
-/**
- * Format currency for display
- */
 export function formatCurrency(amount: number): string {
   return amount.toLocaleString('en-IN', {
     style: 'currency',
@@ -35,9 +30,6 @@ export function formatCurrency(amount: number): string {
   });
 }
 
-/**
- * Process transaction with the TransactionResult type
- */
 export function processTransaction(details: PaymentDetails): TransactionResult {
   // Implementation would go here
   return {

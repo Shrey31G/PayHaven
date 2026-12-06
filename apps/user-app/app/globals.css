@@ -1,3 +1,90 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Palette and type dealt by tasteskill: teal-on-paper, Host Grotesk + JetBrains Mono, radius sharp. */
+:root {
+  --p-bg: #f7f9f8; --p-surface: #ebf0ee; --p-ink: #06525c; --p-muted: #2f737d;
+  --p-accent: #06525c; --p-accent-ink: #f7f9f8; --p-action: #06525c; --p-action-ink: #f7f9f8;
+  --p-inv-bg: #06525c; --p-inv-surface: #205d66; --p-inv-ink: #f7f9f8; --p-inv-muted: #c1d0d2;
+  --p-inv-accent: #f7f9f8; --p-inv-accent-ink: #06525c; --p-inv-action: #f7f9f8; --p-inv-action-ink: #06525c;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.04em;
+
+  /* App tokens built on the palette. Every pair below is at least 4.5:1. */
+  --card: #ffffff;
+  --text: #0f2a2e;          /* body text and debits: neutral, near-black teal */
+  --line: #c9d6d3;
+  --credit: #146b34;        /* credits: green, always with a + sign and an arrow */
+  --credit-bg: #e3f2e8;
+  --danger: #a3261b;
+  --danger-bg: #fbe9e7;
+  --pending: #7a4f00;
+  --pending-bg: #fbf0d9;
+  --focus: #06525c;
+}
+
+html { background: var(--p-bg); color: var(--text); }
+body { font-family: var(--font-text); -webkit-font-smoothing: antialiased; }
+
+/* One container for page-level layouts: equal left and right edges, set by margins. */
+:root { --wrap-pad: clamp(20px, 5vw, 64px); }
+.wrap { width: min(1312px, 100% - 2 * var(--wrap-pad)); margin-inline: auto; }
+
+/* Intro hero on desktop: the teal ground starts in the gutter before the 8th of 12 columns,
+   and the copy stays within 6 columns so it never runs onto the teal. */
+@media (min-width: 1024px) {
+  .hero--split {
+    --wrap-w: min(1312px, 100% - 2 * var(--wrap-pad));
+    --split-at: calc((100% - var(--wrap-w)) / 2 + (var(--wrap-w) + 24px) * 6.5 / 12 - 12px);
+    background: linear-gradient(90deg, var(--p-bg) var(--split-at), var(--p-inv-bg) var(--split-at));
+  }
+  .hero-copy { max-width: calc((min(1312px, 100vw - 2 * var(--wrap-pad)) + 24px) / 2 - 24px); }
+}
+
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+.display { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); }
+
+/* Visible focus for keyboard users on every control. */
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.on-inv :focus-visible, .on-inv:focus-visible { outline-color: var(--p-inv-ink); }
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 border px-4 text-[15px] font-medium leading-none transition-[background-color,border-color,color,transform] duration-150 select-none;
+  }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { @apply cursor-not-allowed opacity-60; }
+  .btn-primary { @apply border-accent bg-accent text-accent-ink hover:bg-[#043f47] hover:border-[#043f47]; }
+  .btn-secondary { @apply border-ink bg-card text-ink hover:bg-surface; }
+  .btn-quiet { @apply border-transparent bg-transparent text-ink hover:bg-surface; }
+  .btn-inv { @apply border-inv-ink bg-inv-ink text-ink hover:bg-[#dfe8e6]; }
+
+  .field-label { @apply mb-1.5 block text-sm font-medium text-text; }
+  .field-hint { @apply mt-1.5 text-sm text-muted; }
+  .field-error { @apply mt-1.5 flex items-start gap-1.5 text-sm text-danger; }
+  .input {
+    @apply block min-h-[48px] w-full border border-[#6f8c89] bg-card px-3 text-base text-text placeholder:text-[#5c7a7d] transition-colors duration-150 hover:border-ink;
+  }
+  .input:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-color: var(--focus); }
+  .input[aria-invalid="true"] { @apply border-danger; }
+
+  .panel { @apply border border-line bg-card; }
+  .eyebrow { @apply text-[13px] font-medium text-muted; }
+  .link { @apply font-medium text-ink underline decoration-1 underline-offset-[3px] hover:decoration-2; }
+}
+
+/* The one success animation: a check that draws itself once. */
+@keyframes ph-draw { to { stroke-dashoffset: 0; } }
+@keyframes ph-pop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.success-mark { animation: ph-pop 260ms ease-out both; }
+.success-mark path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: ph-draw 420ms 160ms ease-out forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; animation-delay: 0ms !important; }
+  .success-mark path { stroke-dashoffset: 0; }
+}
+
+/* The GitHub link sits on the teal ground on desktop: light ring there. */
+@media (min-width: 1024px) { .nav a[href^="https://github.com"]:focus-visible { outline-color: var(--p-inv-ink); } }
