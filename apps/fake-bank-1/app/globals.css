@@ -1,2 +1,32 @@
 @import "tailwindcss";
 
+/* Sandbox Bank: a deliberately different look from PayHaven, so it's clear you've left the wallet. */
+@theme {
+  --color-bank-bg: #f3f3f1;
+  --color-bank-ink: #1b2124;
+  --color-bank-muted: #545d61;
+  --color-bank-line: #d3d5d3;
+  --color-bank-card: #ffffff;
+  --color-bank-good: #146b34;
+  --color-bank-good-bg: #e3f2e8;
+  --color-bank-bad: #a3261b;
+  --color-bank-bad-bg: #fbe9e7;
+  --color-bank-flag: #fbe7a6;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+html { background: var(--color-bank-bg); color: var(--color-bank-ink); }
+.num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--color-bank-ink); outline-offset: 2px; }
+.btn { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: .5rem; padding: 0 1.25rem; font-weight: 500; border: 1px solid transparent; transition: background-color .15s, border-color .15s, transform .15s; }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: .6; cursor: not-allowed; }
+.btn-primary { background: var(--color-bank-ink); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: #000; }
+.btn-secondary { background: var(--color-bank-card); color: var(--color-bank-ink); border-color: var(--color-bank-ink); }
+.btn-secondary:hover:not(:disabled) { background: #e7e8e5; }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; } }

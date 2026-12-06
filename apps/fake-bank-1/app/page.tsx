@@ -1,36 +1,32 @@
-"use client";
-
 import { Suspense } from 'react';
-import { BalanceDisplay } from './components/BalanceDisplay';
 import Payment from './components/Payment';
 
-function PaymentWithSuspense() {
+function BankMark() {
   return (
-    <Suspense fallback={<div className="p-6 text-center">Loading payment details...</div>}>
-      <Payment />
-    </Suspense>
+    <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+      <rect width="24" height="24" fill="#fff" />
+      <path d="M4 9.5 12 5l8 4.5v1.5H4zM6 12.5h2.5v5H6zm4.75 0h2.5v5h-2.5zm4.75 0H18v5h-2.5zM4 19h16v1.5H4z" fill="#1b2124" />
+    </svg>
   );
 }
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-emerald-50">
-      <main className="container mx-auto py-8 px-4">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-emerald-800">FakeBank Payment Portal</h1>
-          <p className="text-emerald-600 mt-2">
-            Complete your secure transaction below
-          </p>
+    <div className="flex min-h-screen flex-col">
+      <div className="bg-bank-flag px-4 py-2 text-center text-[13px] font-medium text-bank-ink">
+        Test environment. This bank is simulated and no real money moves.
+      </div>
+      <header className="bg-bank-ink text-white">
+        <div className="mx-auto flex max-w-[560px] items-center gap-2.5 px-5 py-4">
+          <BankMark />
+          <span className="text-[18px] font-semibold tracking-tight">Sandbox Bank</span>
+          <span className="ml-auto text-[13px] text-white/75">Secure payment</span>
         </div>
-        
-        <div className="max-w-4xl mx-auto">
-          <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-            <div className="p-6">
-              <BalanceDisplay />
-              <PaymentWithSuspense />
-            </div>
-          </div>
-        </div>
+      </header>
+      <main className="mx-auto w-full max-w-[560px] flex-1 px-5 py-8">
+        <Suspense fallback={<p className="text-bank-muted">Loading the payment request…</p>}>
+          <Payment />
+        </Suspense>
       </main>
     </div>
   );

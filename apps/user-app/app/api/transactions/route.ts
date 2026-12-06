@@ -1,45 +1,21 @@
-
 import { NextResponse } from 'next/server';
-import prisma from '@repo/db/client';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '../../lib/auth';
+import { getActivity, getUserId, type ActivityKind } from '../../lib/data';
 
+const KINDS = ["added", "sent", "received"];
 
+// Returns only the signed-in user's own activity (it used to return every user's transfers).
 export async function GET(request: Request) {
   try {
-
-    const session = await getServerSession(authOptions);
-    if (!session || !session.user) {
-     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    const userId = await getUserId();
+    if (!userId) {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
-
-    const transactions = await prisma.p2pTransfer.findMany({
-      orderBy: {
-        timestamp: 'desc'
-      },
-      take: 100, 
-      include: {
-        fromUser: {
-          select: {
-            name: true,
-            number: true
-          }
-        },
-        toUser: {
-          select: {
-            name: true,
-            number: true
-          }
-        }
-      }
-    });
-
-    return NextResponse.json(transactions);
+    const type = new URL(request.url).searchParams.get('type') ?? '';
+    const kind = KINDS.includes(type) ? (type as ActivityKind) : undefined;
+    const transactions = await getActivity(userId, { kind, limit: 100 });
+    return NextResponse.json({ transactions });
   } catch (error) {
     console.error('Error fetching transactions:', error);
-    return NextResponse.json(
-      { message: 'Error fetching transactions' },
-      { status: 500 }
-    );
+    return NextResponse.json({ message: 'Error fetching transactions' }, { status: 500 });
   }
 }
