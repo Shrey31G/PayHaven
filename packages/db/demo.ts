@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import bcrypt from "bcrypt";
 import { randomBytes, randomUUID } from "crypto";
 
@@ -53,43 +53,40 @@ function demoBalancePaise() {
     }, 0);
 }
 
-async function unusablePasswordHash() {
-    return bcrypt.hash(randomBytes(32).toString("hex"), 10);
-}
-
 /**
  * Creates the demo user and contacts if needed, then wipes and rebuilds the demo
  * user's balance and history. Runs in one transaction behind an advisory lock so
  * two visitors pressing "Try the demo" at the same moment cannot interleave.
- * Returns the demo user.
+ *
+ * Written as a handful of batched statements (about 8 round trips), because on a
+ * hosted database every round trip costs real time: the first version made about
+ * 25 and timed out on Vercel. Returns the demo user.
  */
 export async function resetDemoData(prisma: PrismaClient) {
-    // Hash outside the transaction: bcrypt is slow and would hold the lock.
-    const hashes = await Promise.all([DEMO_PHONE, ...DEMO_CONTACTS.map(c => c.phone)].map(() => unusablePasswordHash()));
+    const phones = [DEMO_PHONE, ...DEMO_CONTACTS.map((c) => c.phone)];
+    const nameOf = (phone: string) =>
+        phone === DEMO_PHONE ? DEMO_NAME : DEMO_CONTACTS.find((c) => c.phone === phone)!.name;
 
     return prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(7042001)`;
 
-        const demo = await tx.user.upsert({
-            where: { number: DEMO_PHONE },
-            update: { name: DEMO_NAME },
-            create: { number: DEMO_PHONE, name: DEMO_NAME, password: hashes[0]! },
-        });
+        const select = { id: true, number: true, name: true, email: true } as const;
+        let users = await tx.user.findMany({ where: { number: { in: phones } }, select });
 
-        const contacts = [];
-        for (const [i, c] of DEMO_CONTACTS.entries()) {
-            const user = await tx.user.upsert({
-                where: { number: c.phone },
-                update: { name: c.name },
-                create: { number: c.phone, name: c.name, password: hashes[i + 1]! },
+        const missing = phones.filter((p) => !users.some((u) => u.number === p));
+        if (missing.length) {
+            // Nobody knows this random secret, so these accounts can't be signed into with a password.
+            const password = await bcrypt.hash(randomBytes(32).toString("hex"), 10);
+            await tx.user.createMany({
+                data: missing.map((number) => ({ number, name: nameOf(number), password })),
+                skipDuplicates: true,
             });
-            await tx.balance.upsert({
-                where: { userId: user.id },
-                update: { amount: c.balance, locked: 0 },
-                create: { userId: user.id, amount: c.balance, locked: 0 },
-            });
-            contacts.push(user);
+            users = await tx.user.findMany({ where: { number: { in: phones } }, select });
         }
+
+        const byPhone = new Map(users.map((u) => [u.number, u]));
+        const demo = byPhone.get(DEMO_PHONE)!;
+        const contacts = DEMO_CONTACTS.map((c) => byPhone.get(c.phone)!);
 
         await tx.p2pTransfer.deleteMany({
             where: { OR: [{ fromUserId: demo.id }, { toUserId: demo.id }] },
@@ -97,38 +94,41 @@ export async function resetDemoData(prisma: PrismaClient) {
         await tx.onRampTransaction.deleteMany({ where: { userId: demo.id } });
 
         const now = Date.now();
-        for (const t of HISTORY) {
-            const time = new Date(now - t.ago);
-            if (t.kind === "added") {
-                await tx.onRampTransaction.create({
-                    data: {
-                        userId: demo.id,
-                        provider: DEMO_BANK,
-                        amount: paise(t.rupees),
-                        status: t.status,
-                        startTime: time,
-                        token: `demo-${randomUUID()}`,
-                    },
-                });
-            } else {
-                const other = contacts[t.contact]!;
-                await tx.p2pTransfer.create({
-                    data: {
-                        amount: paise(t.rupees),
-                        timestamp: time,
-                        fromUserId: t.kind === "sent" ? demo.id : other.id,
-                        toUserId: t.kind === "sent" ? other.id : demo.id,
-                    },
-                });
-            }
-        }
+        const added = HISTORY.filter((t): t is Added => t.kind === "added");
+        const transfers = HISTORY.filter((t): t is Transfer => t.kind !== "added");
 
-        await tx.balance.upsert({
-            where: { userId: demo.id },
-            update: { amount: demoBalancePaise(), locked: 0 },
-            create: { userId: demo.id, amount: demoBalancePaise(), locked: 0 },
+        await tx.onRampTransaction.createMany({
+            data: added.map((t) => ({
+                userId: demo.id,
+                provider: DEMO_BANK,
+                amount: paise(t.rupees),
+                status: t.status,
+                startTime: new Date(now - t.ago),
+                token: `demo-${randomUUID()}`,
+            })),
+        });
+        await tx.p2pTransfer.createMany({
+            data: transfers.map((t) => {
+                const other = contacts[t.contact]!;
+                return {
+                    amount: paise(t.rupees),
+                    timestamp: new Date(now - t.ago),
+                    fromUserId: t.kind === "sent" ? demo.id : other.id,
+                    toUserId: t.kind === "sent" ? other.id : demo.id,
+                };
+            }),
         });
 
+        // All five balances in one statement.
+        const balances = [
+            { userId: demo.id, amount: demoBalancePaise() },
+            ...DEMO_CONTACTS.map((c, i) => ({ userId: contacts[i]!.id, amount: c.balance })),
+        ];
+        await tx.$executeRaw`
+            INSERT INTO "Balance" ("userId", "amount", "locked")
+            VALUES ${Prisma.join(balances.map((b) => Prisma.sql`(${b.userId}, ${b.amount}, 0)`))}
+            ON CONFLICT ("userId") DO UPDATE SET "amount" = EXCLUDED."amount", "locked" = 0`;
+
         return demo;
-    }, { timeout: 20_000 });
+    }, { timeout: 20_000, maxWait: 10_000 });
 }
