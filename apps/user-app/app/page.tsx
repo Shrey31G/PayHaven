@@ -9,7 +9,7 @@ import { ActivityList } from "../components/ActivityList";
 import { Money } from "../components/Money";
 import type { Activity } from "./lib/data";
 
-const REPO_URL = "https://github.com/Shrey31G/Bhai-Wallet";
+const REPO_URL = "https://github.com/Shrey31G/PayHaven";
 
 const STEPS = [
   { title: "PayHaven app", body: "Creates the top-up as processing", Icon: Smartphone },
